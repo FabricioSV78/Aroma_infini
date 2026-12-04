@@ -3,7 +3,7 @@ import { variantSkuSummary } from '../../domain/product-identity'
 import { getProductPhotoStatus } from '../../domain/product-photos'
 import { hasProductMainImage } from '../../domain/product-publication'
 import { isPerfume, variantLabel } from '../../domain/product-type'
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useLocation, useRevalidator, useSearchParams } from 'react-router'
 import { useAdminListData } from './useAdminListData'
 import type { AdminProductList } from '../../types/admin-lists'
@@ -26,6 +26,12 @@ import { AdminSaveFeedback } from './AdminSaveFeedback'
 import { useAdminNotice } from './AdminNoticeProvider'
 import './admin-products.css'
 
+const AdminBulkProductPhotos = lazy(() =>
+  import('./AdminBulkProductPhotos').then(({ AdminBulkProductPhotos }) => ({
+    default: AdminBulkProductPhotos,
+  })),
+)
+
 function productPrice(record: AdminProduct) {
   const active = record.product.variants.filter(
     (variant) => variant.active !== false,
@@ -46,6 +52,7 @@ function productPrice(record: AdminProduct) {
 }
 
 export function AdminProductsPage() {
+  const [photosRevealed, setPhotosRevealed] = useState(false)
   const state = useAdminStore()
   const routed = useAdminListData<AdminProductList>()
   const [confirmedPage, setConfirmedPage] = useState<{ base: AdminProductList; page: AdminProductList } | null>(null)
@@ -276,6 +283,29 @@ export function AdminProductsPage() {
         action={{ label: 'Nuevo producto', to: '/admin/productos/nuevo' }}
       />
       <AdminProductImport onImported={() => void refreshImportedProducts()} />
+      <details
+        className="admin-product-import"
+        onToggle={(event) => {
+          if (event.currentTarget.open) setPhotosRevealed(true)
+        }}
+      >
+        <summary>
+          <span>
+            <strong>Importar fotografías</strong>
+            <small>Carpeta o archivos por SKU y nombre</small>
+          </span>
+          <span className="admin-product-import__expand" aria-hidden="true">
+            +
+          </span>
+        </summary>
+        {photosRevealed && (
+          <Suspense
+            fallback={<InlineStatus busy>Abriendo importación…</InlineStatus>}
+          >
+            <AdminBulkProductPhotos onImported={() => void refreshImportedProducts()} />
+          </Suspense>
+        )}
+      </details>
       {refreshStatus ? (
         <div className="admin-save-feedback">
           <InlineStatus
@@ -489,7 +519,7 @@ export function AdminProductsPage() {
                       <div className="admin-row-actions">
                         <Link
                           to={`/admin/productos/${record.product.id}/fotos`}
-                          aria-label={`Gestionar fotos de ${record.product.name}`}
+                          aria-label={`Fotografías de ${record.product.name}`}
                           state={{
                             returnTo: `${location.pathname}${location.search}`,
                             ...(remote ? { photoQueueQuery: location.search } : { photoQueue: products
@@ -504,14 +534,12 @@ export function AdminProductsPage() {
                           Fotografías
                         </Link>
                         <Link
-                          to={`/admin/productos/${record.product.id}${hasProductMainImage(record) ? '' : '#product-photos-title'}`}
+                          to={`/admin/productos/${record.product.id}`}
                           state={{
                             returnTo: `${location.pathname}${location.search}`,
                           }}
                         >
-                          {hasProductMainImage(record)
-                            ? 'Editar'
-                            : 'Subir fotos'}{' '}
+                          Editar{' '}
                           <span className="sr-only">{record.product.name}</span>
                         </Link>
                         <button

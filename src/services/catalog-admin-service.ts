@@ -34,6 +34,7 @@ import type { ProductImportIdentity, ProductImportConflict, ProductImportConflic
 import type { HomeContent, HomeMedia } from '../types/home'
 import type { AdminProductListQuery } from '../domain/admin-list-query'
 import type { AdminProductList, AdminDashboardData } from '../types/admin-lists'
+import { PHOTO_MATCH_BATCH, type PhotoDestination, type PhotoGalleryChange } from '../domain/bulk-product-photos'
 import { validateHomeContent } from '../content/home-editor'
 import { uploadProductMedia } from './media-upload'
 import {
@@ -157,6 +158,51 @@ export async function readAdminCatalogChoices(query: AdminCatalogChoiceQuery = {
     throw new UserFacingError('response', 'La selección de productos está incompleta.')
   return { ownerId: current.userId, accessRevision: current.accessRevision,
     items: data.items.map(parseChoice), selected: data.selected.map(parseChoice), total: count(data.total) }
+}
+
+export async function readAdminPhotoMatches(keys: string[]): Promise<PhotoDestination[][]> {
+  if (!keys.length || keys.length > PHOTO_MATCH_BATCH)
+    throw new UserFacingError('validation', 'El grupo de nombres no es válido.')
+  const { data } = await readRpc('admin_match_photo_names', { p_keys: keys })
+  if (!Array.isArray(data) || data.length !== keys.length)
+    throw new UserFacingError('response', 'No pudimos comprobar las coincidencias.')
+  return data.map((matches) => {
+    if (!Array.isArray(matches) || matches.length > 2)
+      throw new UserFacingError('response', 'No pudimos comprobar las coincidencias.')
+    return matches.map((value) => {
+      const item = object(value)
+      if (typeof item.productId !== 'string' || !uuidPattern.test(item.productId) ||
+          typeof item.productName !== 'string' || typeof item.brandName !== 'string' ||
+          typeof item.variantLabel !== 'string' || (item.sku !== null && typeof item.sku !== 'string') ||
+          (item.variantId !== null && (typeof item.variantId !== 'string' || !uuidPattern.test(item.variantId))))
+        throw new UserFacingError('response', 'No pudimos comprobar las coincidencias.')
+      return {
+        productId: item.productId,
+        productName: item.productName,
+        brandName: item.brandName,
+        variantId: item.variantId,
+        variantLabel: item.variantLabel,
+        sku: item.sku,
+        version: revision(item.version),
+      }
+    })
+  })
+}
+
+/** Retain the verified identity across a whole run. Each write and upload still
+ * passes the existing Auth, membership and version checks at the service. */
+export async function createAdminPhotoWriter() {
+  const current = await actor()
+  return {
+    mediaActor: { ...current, assertCurrent: () => stillActor(current) },
+    async save(destination: PhotoDestination, galleries: PhotoGalleryChange[]) {
+      await command('admin_save_photo_galleries', {
+        p_product_id: destination.productId,
+        p_expected_version: revision(destination.version),
+        p_galleries: json(galleries),
+      }, current)
+    },
+  }
 }
 
 export async function readAdminOfferList(page: number, limit: number, vocabularyReady?: Promise<void>): Promise<AdminOfferList> {

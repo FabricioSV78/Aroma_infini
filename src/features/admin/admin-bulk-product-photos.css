@@ -1,0 +1,77 @@
+.admin-bulk-product-photos {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-bulk-photo-list,
+.admin-bulk-photo-choices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.admin-bulk-photo-list {
+  border-block-start: 1px solid var(--admin-border);
+}
+
+.admin-bulk-photo-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--admin-border);
+}
+
+.admin-bulk-photo-list small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.admin-bulk-photo-row-actions,
+.admin-bulk-photo-summary,
+.admin-bulk-photo-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.admin-bulk-photo-row-actions label,
+.admin-bulk-photo-progress label,
+.admin-bulk-photo-picker label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-shell .admin-bulk-photo-row-actions input {
+  inline-size: 4.5rem;
+}
+
+.admin-bulk-photo-filename {
+  overflow-wrap: anywhere;
+}
+
+.admin-bulk-photo-progress progress {
+  inline-size: min(100%, 16rem);
+  accent-color: var(--admin-accent);
+}
+
+.admin-bulk-photo-choices {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-bulk-photo-choices .button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .admin-bulk-photo-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

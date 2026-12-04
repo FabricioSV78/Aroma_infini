@@ -332,17 +332,19 @@ test('importar, subir y gestionar fotografías, previsualizar y publicar conserv
     .click()
   await expectImportSuccess(page, '1 producto importado')
   await page
-    .getByRole('link', { name: /pendientes|Subir fotos/i })
-    .first()
+    .getByRole('link', { name: 'Ver pendientes y subir fotos', exact: true })
     .click()
   await expect(page).toHaveURL(/visibilidad=pending-images/)
   const product = page.locator('.admin-table--products tbody tr', {
     hasText: 'Imagen Pendiente',
   })
   await expect(product).toContainText('Pendiente de fotos')
+  await expect(product.getByRole('link')).toHaveCount(2)
+  await expect(
+    product.getByRole('link', { name: 'Fotografías de Imagen Pendiente', exact: true }),
+  ).toHaveAttribute('href', /^\/admin\/productos\/[^/]+\/fotos$/)
   await product
-    .getByRole('link', { name: /Subir fotos|Editar/ })
-    .first()
+    .getByRole('link', { name: 'Editar Imagen Pendiente', exact: true })
     .click()
   await expect(page.getByLabel('Stock de presentación 50 ml')).toHaveValue('8')
   await expect(page.getByLabel('Stock de presentación 100 ml')).toHaveValue('3')

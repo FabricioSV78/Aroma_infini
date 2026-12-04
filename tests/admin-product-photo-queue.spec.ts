@@ -122,7 +122,7 @@ for (const count of [10, 50, 100]) {
     await expect(rows).toContainText(imported.at(-1)!.product.name)
     await rows
       .getByRole('link', {
-        name: `Gestionar fotos de ${imported.at(-1)!.product.name}`,
+        name: `Fotografías de ${imported.at(-1)!.product.name}`,
         exact: true,
       })
       .click()
@@ -154,7 +154,7 @@ test('cinco fotos se revisan sin publicar, se guardan separadas y Guardar y cont
   await page.goto('/admin/productos?visibilidad=pending-images')
   await page
     .getByRole('link', {
-      name: `Gestionar fotos de ${first.product.name}`,
+      name: `Fotografías de ${first.product.name}`,
       exact: true,
     })
     .click()
@@ -326,7 +326,7 @@ test('una galería parcial conserva su contador y progreso al volver desde Produ
   await expect(row).toContainText(/1\s*\/\s*5|1 de 5/)
   await row
     .getByRole('link', {
-      name: `Gestionar fotos de ${record.product.name}`,
+      name: `Fotografías de ${record.product.name}`,
       exact: true,
     })
     .click()

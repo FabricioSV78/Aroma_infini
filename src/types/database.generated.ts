@@ -69,6 +69,7 @@ export type Database = {
       admin_home_document: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_import_conflicts: { Args: { p_rows: Json }; Returns: Json }
       admin_import_products: { Args: { p_records: Json }; Returns: Json }
+      admin_match_photo_names: { Args: { p_keys: string[] }; Returns: Json }
       admin_media_aliases: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_media_detail: { Args: { p_asset_id: string }; Returns: Json }
       admin_media_library: {
@@ -214,6 +215,14 @@ export type Database = {
           p_reference: string
         }
         Returns: Json
+      }
+      admin_save_photo_galleries: {
+        Args: {
+          p_expected_version: number
+          p_galleries: Json
+          p_product_id: string
+        }
+        Returns: number
       }
       admin_save_product: {
         Args: { p_expected_version?: number; p_record: Json }
@@ -1666,6 +1675,27 @@ export type Database = {
           },
         ]
       }
+      product_variant_images: {
+        Row: { media_id: string; position: number; variant_id: string }
+        Insert: { media_id: string; position: number; variant_id: string }
+        Update: { media_id?: string; position?: number; variant_id?: string }
+        Relationships: [
+          {
+            foreignKeyName: 'product_variant_images_media_id_fkey'
+            columns: ['media_id']
+            isOneToOne: false
+            referencedRelation: 'media_assets'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'product_variant_images_variant_id_fkey'
+            columns: ['variant_id']
+            isOneToOne: false
+            referencedRelation: 'product_variants'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       product_variants: {
         Row: {
           active: boolean
@@ -2634,6 +2664,7 @@ export type Database = {
         Args: { p_product_id: string }
         Returns: Json
       }
+      catalog_photo_detail: { Args: { p_id: string }; Returns: Json }
       catalog_product_is_published: {
         Args: {
           p_product: Omit<

@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test'
 import { publicHomeCatalogFixture } from './public-home-catalog-fixture'
 import type { AdminProduct } from '../src/types/admin'
 import type { ManagedMediaAsset } from '../src/domain/media'
+import type { PhotoGalleryChange } from '../src/domain/bulk-product-photos'
 import { DEFAULT_OLFACTORY_FAMILIES } from '../src/domain/olfactory-family'
 import {
   expect,
@@ -199,6 +200,31 @@ const test = authTest.extend<{ mediaNetwork: BrowserMediaFixture }>({
           },
           headers: cors,
         })
+      } else if (name === 'admin_match_photo_names') {
+        const keys = body.p_keys as string[]
+        await route.fulfill({
+          json: keys.map((key) => key === 'R2-BULK-50' ? [{
+            productId, productName: state.record.product.name, brandName: brand.name,
+            version: state.version, variantId, variantLabel: '50 ml', sku: key,
+          }] : []),
+          headers: cors,
+        })
+      } else if (name === 'admin_save_photo_galleries') {
+        state.writes.push(body)
+        expect(body.p_product_id).toBe(productId)
+        expect(body.p_expected_version).toBe(state.version)
+        expect(JSON.stringify(body)).not.toMatch(/data:image|blob:|base64/)
+        const [gallery] = body.p_galleries as PhotoGalleryChange[]
+        expect(gallery.variantId).toBe(variantId)
+        const photos = gallery.images.map((image) => {
+          expect(state.objects.has(image)).toBe(true)
+          return { image, alt: 'Fotografía de prueba', framing: 'full' as const }
+        })
+        state.record.detail.variantGalleries = { [variantId]: photos }
+        state.record.detail.gallery = photos
+        state.record.product.image = photos[0].image
+        state.version++
+        await route.fulfill({ json: state.version, headers: cors })
       } else if (name === 'admin_save_product') {
         state.writes.push(body)
         if (state.writeConflict || body.p_expected_version !== state.version) {
@@ -401,6 +427,60 @@ async function openPhotos(page: Page, network: SupabaseAuthNetwork) {
     page.getByLabel('Subir varias fotos del producto'),
   ).toBeAttached()
 }
+
+test('la importación por SKU reintenta el archivo fallido y guarda una sola vez el producto revisado', async ({
+  page,
+  supabaseNetwork,
+  mediaNetwork,
+}) => {
+  const matches: unknown[] = []
+  const fullCatalogReads: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'POST') return
+    if (request.url().endsWith('/admin_match_photo_names')) matches.push(request.postDataJSON())
+    if (request.url().endsWith('/admin_catalog_page')) fullCatalogReads.push(request.url())
+  })
+  await signInAdministrator(page, supabaseNetwork)
+  await page.goto('/admin/productos')
+  const feature = page.locator('details').filter({
+    has: page.locator('summary').getByText('Importar fotografías', { exact: true }),
+  })
+  await expect(feature.locator('summary')).toBeVisible()
+  expect(matches).toHaveLength(0)
+  await feature.locator('summary').click()
+  const [first, second] = await photographs(2)
+  await feature.getByLabel('Archivos de imágenes').setInputFiles([
+    { ...second, name: 'R2-BULK-50_2.webp' }, { ...first, name: 'R2-BULK-50_1.webp' },
+  ])
+  await expect(feature.getByText(/2 por importar/)).toBeVisible()
+  expect(matches).toEqual([{ p_keys: ['R2-BULK-50'] }])
+  expect(mediaNetwork.uploads).toHaveLength(0)
+  expect(mediaNetwork.writes).toHaveLength(0)
+  mediaNetwork.failAtUpload = 1
+  const confirm = page.getByRole('alertdialog', { name: '¿Importar las fotografías revisadas?' })
+  await feature.getByRole('button', { name: 'Importar fotografías', exact: true }).click()
+  await confirm.getByRole('button', { name: 'Importar fotografías' }).click()
+  await expect(feature.getByText(/2 con error/)).toBeVisible()
+  expect(mediaNetwork.uploads).toHaveLength(1)
+  expect(mediaNetwork.writes).toHaveLength(0)
+  await feature.getByRole('button', { name: 'Reintentar fotos pendientes' }).click()
+  await confirm.getByRole('button', { name: 'Importar fotografías' }).click()
+  await expect(feature.getByText(/2 guardadas/)).toBeVisible()
+  expect(mediaNetwork.uploads).toHaveLength(2)
+  expect(mediaNetwork.writes).toHaveLength(1)
+  expect(fullCatalogReads).toHaveLength(0)
+  expect(mediaNetwork.record.detail.variantGalleries?.[variantId].map((view) => view.image))
+    .toEqual(mediaNetwork.uploads.map(({ asset }) => asset.src))
+  expect(mediaNetwork.record.active).toBe(false)
+
+  await feature.getByLabel('Archivos de imágenes').setInputFiles(
+    Array.from({ length: 101 }, (_, index) => ({ ...first, name: `no-match-${index}.webp` })),
+  )
+  await expect(feature.getByText(/101 por corregir/)).toBeVisible()
+  expect(matches.slice(1).map((query) => (query as { p_keys: string[] }).p_keys.length)).toEqual([100, 1])
+  expect(mediaNetwork.uploads).toHaveLength(2)
+  expect(fullCatalogReads).toHaveLength(0)
+})
 
 test('five photos upload together, persist, publish and remain readable after a new browser document', async ({
   page,
@@ -671,7 +751,7 @@ test('QA-AROMA: SKU search opens five named positions and image previews without
   await expect(page.locator('.admin-table--products tbody tr')).toHaveCount(1)
   await page
     .getByRole('link', {
-      name: 'Gestionar fotos de QA-AROMA Cinco fotografías',
+      name: 'Fotografías de QA-AROMA Cinco fotografías',
       exact: true,
     })
     .click()

@@ -1,5 +1,5 @@
 import { OlfactoryProfile } from './OlfactoryProfile'
-import { isPerfume, variantLabel } from '../../domain/product-type'
+import { defaultProductVariant, isPerfume, variantLabel } from '../../domain/product-type'
 import { useState, useSyncExternalStore } from 'react'
 import { Link, useLoaderData, useRevalidator } from 'react-router'
 import { Icon } from '../../components/ui/Icon'
@@ -63,10 +63,7 @@ function ProductReady({
   const brand = canonical
     ? snapshot.brands.find((record) => record.id === product.brandId)
     : suppliedBrand
-  const initialVariant =
-    product.variants.find(
-      (variant) => variant.active !== false && variant.stock > 0,
-    ) ?? product.variants.find((variant) => variant.active !== false)
+  const initialVariant = defaultProductVariant(product.variants)
   const [selectedVariantId, setSelectedVariantId] = useState(
     initialVariant?.id ?? '',
   )
@@ -91,6 +88,10 @@ function ProductReady({
     product.variants.find(
       (variant) => variant.id === selectedVariantId && variant.active !== false,
     ) ?? initialVariant
+  const variantViews = selectedVariant
+    ? detail.variantGalleries?.[selectedVariant.id]
+    : undefined
+  const gallery = variantViews?.length ? variantViews : detail.gallery
   const isAvailable = Boolean(
     selectedVariant &&
     selectedVariant.stock > 0 &&
@@ -152,8 +153,12 @@ function ProductReady({
       </nav>
 
       <div className="product-intro container" data-scroll-reveal="stagger">
-        {detail.gallery.length ? (
-          <ProductGallery name={product.name} views={detail.gallery} />
+        {gallery.length ? (
+          <ProductGallery
+            key={variantViews?.length ? selectedVariant?.id : product.id}
+            name={product.name}
+            views={gallery}
+          />
         ) : (
           <section
             className="product-gallery product-gallery--empty"

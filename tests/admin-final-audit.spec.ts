@@ -64,11 +64,11 @@ for (const viewport of viewports) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
 
     await visitAdmin(page, '/admin/productos')
-    await page.locator('.admin-product-import > summary').click()
-    await expect(page.locator('.admin-product-import')).toHaveAttribute(
-      'open',
-      '',
-    )
+    const excelImport = page.locator('.admin-product-import').filter({
+      has: page.getByText('Importar productos con Excel', { exact: true }),
+    })
+    await excelImport.locator('summary').click()
+    await expect(excelImport).toHaveAttribute('open', '')
     await expect(
       page.getByRole('button', { name: 'Descargar plantilla .xlsx' }),
     ).toBeVisible()

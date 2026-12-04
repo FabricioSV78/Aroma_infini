@@ -19,6 +19,15 @@ export function isPerfume(product: Pick<Product, 'productType'>) {
   return getProductType(product) === 'perfume'
 }
 
+export function defaultProductVariant<
+  T extends Pick<ProductVariant, 'active' | 'stock'>,
+>(variants: readonly T[]) {
+  return (
+    variants.find((variant) => variant.active !== false && variant.stock > 0) ??
+    variants.find((variant) => variant.active !== false)
+  )
+}
+
 export function variantLabel(variant: {
   ml: number | null
   label?: string

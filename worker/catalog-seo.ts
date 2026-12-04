@@ -14,6 +14,7 @@ import {
 } from '../src/domain/seo-publication'
 import { readPublicCatalog } from './public-catalog-http'
 import { PRODUCT_GALLERY_SIZES } from '../src/domain/product-gallery'
+import { defaultProductVariant } from '../src/domain/product-type'
 import {
   PRODUCT_BOOTSTRAP_ID,
   productBootstrapJson,
@@ -142,16 +143,28 @@ function productImageHint(value: unknown): string {
   try {
     const record = object(object(value).record),
       product = object(record.product)
-    const gallery = object(record.detail).gallery
+    const detail = object(record.detail)
+    const gallery = detail.gallery
     if (
       !Array.isArray(gallery) ||
       object(gallery[0]).image !== product.image ||
       !Array.isArray(record.mediaAssets)
     )
       return ''
-    const image = record.mediaAssets.find(
-      (item) => object(item).src === product.image,
-    )
+    let source = product.image
+    if (detail.variantGalleries && Array.isArray(product.variants)) {
+      const variant = defaultProductVariant(product.variants.map((item) => {
+        const value = object(item)
+        return {
+          id: typeof value.id === 'string' ? value.id : '',
+          active: value.active !== false,
+          stock: typeof value.stock === 'number' ? value.stock : 0,
+        }
+      }))
+      const views = variant?.id && object(detail.variantGalleries)[variant.id]
+      if (Array.isArray(views) && views.length) source = object(views[0]).image
+    }
+    const image = record.mediaAssets.find((item) => object(item).src === source)
     if (!image) return ''
     const asset = parseManagedMediaAsset(image)
     const sources = asset.variants.map((v) => `${v.src} ${v.width}w`).join(', ')

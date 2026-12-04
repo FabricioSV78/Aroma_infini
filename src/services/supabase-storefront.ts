@@ -286,6 +286,16 @@ export function parseCatalogProductRecord(
     recommendationIds: unique(list(details.recommendationIds, uuid, 100)),
   }
   if (!allowDraft && !detail.gallery.length) throw new CatalogReadError()
+  if (details.variantGalleries !== undefined) {
+    const galleries = record(details.variantGalleries)
+    const variants = new Set(product.variants.map((variant) => variant.id))
+    const entries = Object.entries(galleries)
+    if (entries.length > variants.size) throw new CatalogReadError()
+    detail.variantGalleries = Object.fromEntries(entries.map(([id, views]) => {
+      if (!variants.has(id)) throw new CatalogReadError()
+      return [id, list(views, parseGallery, 4)]
+    }))
+  }
   const gender = source.gender
   if (
     gender !== null &&

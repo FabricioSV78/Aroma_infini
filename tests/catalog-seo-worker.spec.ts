@@ -7,6 +7,8 @@ const productId = '50000000-0000-4000-8000-000000000001'
 const brandId = '50000000-0000-4000-8000-000000000002'
 const mediaId = '50000000-0000-4000-8000-000000000003'
 const source = `/media/public/dynamic/${mediaId}/${'a'.repeat(64)}/960.webp`
+const variantMediaId = '50000000-0000-4000-8000-000000000004'
+const variantSource = source.replace(mediaId, variantMediaId)
 const asset = {
   id: mediaId,
   src: source,
@@ -83,6 +85,12 @@ test.beforeAll(async () => {
             if(scenario==='data') record.product.image='data:image/webp;base64,AAAA';
             if(scenario==='blob') record.product.image='blob:https://old.example/private';
             if(scenario==='local') {record.product.image='rosa-clara';record.mediaAssets=[];}
+            if(scenario==='variant-photo'){
+              const src=${JSON.stringify(variantSource)};
+              record.product.variants=[{id:'out-of-stock',active:true,stock:0},{id:'available',active:true,stock:5}];
+              record.detail.variantGalleries={available:[{image:src}]};
+              record.mediaAssets.push({...asset,id:${JSON.stringify(variantMediaId)},src,variants:[{...asset.variants[0],src}]});
+            }
             return Response.json({record:scenario.endsWith('missing') ? null : record,brands:[brand],recommendations:[]});
           }});
           const assets={async fetch(input) {
@@ -204,6 +212,16 @@ test('a direct product has current metadata before JavaScript while its app body
   expect(html).toContain('rel="preload" as="image"')
   expect(html).toContain('imagesrcset=')
   expect(response.headers.get('cache-control')).toBe('no-store')
+})
+
+test('preloads only the first photo for the initially selected in-stock presentation', async () => {
+  const { html, response } = await request('/producto/rosa-clara', 'variant-photo')
+  const hints = html.match(/<link rel="preload" as="image"[^>]*>/g)
+  expect(hints).toHaveLength(1)
+  expect(hints?.[0]).toContain(variantSource)
+  expect(hints?.[0]).not.toContain(source)
+  expect(meta(html, 'og:image')).toBe(`${origin}${source}`)
+  expect(response.headers.get('X-Test-Upstream-Requests')).toBe('1')
 })
 
 test('the initial anonymous DTO remains inert even when product text contains script markup', async () => {

@@ -55,14 +55,13 @@ async function importWithoutImages(page: Page) {
     .getByRole('button', { name: 'Cerrar', exact: true })
     .click()
   await page
-    .getByRole('link', { name: /pendientes|Subir fotos/i })
-    .first()
+    .getByRole('link', { name: 'Ver pendientes y subir fotos', exact: true })
     .click()
   await page
     .locator('.admin-table--products tbody tr', {
       hasText: 'Cuatro Fotografías',
     })
-    .getByRole('link', { name: /Subir fotos/ })
+    .getByRole('link', { name: 'Editar Cuatro Fotografías', exact: true })
     .click()
 }
 

@@ -84,5 +84,7 @@ export interface ProductDetail {
   occasion: string
   season: string
   gallery: ProductGalleryView[]
+  /** Optional galleries for individual SKUs; the general gallery is the fallback. */
+  variantGalleries?: Record<string, ProductGalleryView[]>
   recommendationIds: string[]
 }
