@@ -19,7 +19,6 @@
     "test:staging": "node --experimental-strip-types --test tests/staging-check.test.mjs",
     "test:seo:worker": "playwright test --config playwright.seo-worker.config.ts",
     "test:reviews": "playwright test --config playwright.reviews.config.ts",
-    "test:complaints": "playwright test --config playwright.complaints.config.ts",
     "test:site-settings": "playwright test --config playwright.site-settings.config.ts",
     "backup:development": "node scripts/backup-development.mjs --confirm-development-export",
     "backup:production": "node scripts/backup-development.mjs --confirm-production-export",

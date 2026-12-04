@@ -15,7 +15,6 @@ const titles: Record<string, string> = {
   devoluciones: 'Cambios y devoluciones',
   privacidad: 'Privacidad',
   terminos: 'Términos y condiciones',
-  'libro-de-reclamaciones': 'Libro de reclamaciones',
 }
 export function PendingPage() {
   const { pathname, search } = useLocation()

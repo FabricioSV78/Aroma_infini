@@ -42,13 +42,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.institutional-complaints-state h2 {
-  font-family: var(--font-display);
-  font-size: var(--type-title-sm);
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-
 .institutional-process p,
 .institutional-facts p {
   max-width: 48ch;
@@ -99,8 +92,7 @@
 }
 
 .institutional-pending-note > p:last-child,
-.institutional-legal-warning,
-.institutional-complaints-state > p:last-child {
+.institutional-legal-warning {
   color: var(--color-muted);
   font-size: 13px;
   line-height: 1.7;
@@ -151,14 +143,6 @@
   color: var(--color-muted);
   font-size: 15px;
   line-height: 1.65;
-}
-
-.institutional-complaints-state {
-  display: grid;
-  gap: 14px;
-  max-width: 820px;
-  padding: clamp(28px, 5vw, 56px);
-  background: var(--color-surface);
 }
 
 @media (min-width: 768px) {

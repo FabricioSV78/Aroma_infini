@@ -564,38 +564,6 @@ if (staging?.SUPABASE_URL === url.origin) {
       !stagingOrigin.search &&
       !stagingOrigin.hash,
   )
-  for (const [name, init, status] of [
-    ['Complaint Worker refuses GET', { method: 'GET' }, 405],
-    [
-      'Complaint Worker refuses foreign origins before reading a form',
-      {
-        method: 'POST',
-        headers: {
-          Origin: 'https://outside.example.invalid',
-          'Content-Type': 'application/json',
-        },
-        body: '{}',
-      },
-      403,
-    ],
-  ]) {
-    const response = await fetch(new URL('/api/complaints', stagingOrigin), {
-      ...init,
-      redirect: 'error',
-      signal: AbortSignal.timeout(20000),
-    })
-    assert.equal(
-      response.status,
-      status,
-      `${name}: unexpected HTTP status; the current Worker may not yet be deployed.`,
-    )
-    assert.equal(response.headers.get('cache-control'), 'no-store')
-    assert.equal(response.headers.get('access-control-allow-origin'), null)
-    const data = await response.json()
-    assert.deepEqual(Object.keys(data).sort(), ['code', 'message'])
-    passed++
-    console.log(`PASS: ${name} (HTTP ${response.status})`)
-  }
   const origins = [
     ...new Set([
       ...String(staging.MEDIA_ALLOWED_ORIGINS || '')

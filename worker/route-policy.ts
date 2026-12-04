@@ -23,7 +23,6 @@ const appPaths = new Set([
   '/devoluciones',
   '/privacidad',
   '/terminos',
-  '/libro-de-reclamaciones',
   '/cuenta',
   '/cuenta/datos',
   '/cuenta/direcciones',
@@ -43,7 +42,6 @@ const appPaths = new Set([
   '/admin/home',
   '/admin/configuracion',
   '/admin/notificaciones',
-  '/admin/reclamaciones',
 ])
 
 export type RouteKind = 'public' | 'app' | 'candidate' | 'missing'

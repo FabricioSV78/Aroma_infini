@@ -12,7 +12,6 @@ const authRoutes = [
   '/admin/restablecer',
   '/admin/productos/00000000-0000-4000-8000-000000000001/fotos',
   '/admin/configuracion',
-  '/admin/reclamaciones',
 ]
 
 test('los accesos y callbacks son rutas de aplicación, nunca páginas inexistentes o indexables', () => {
@@ -73,6 +72,32 @@ test('Las rutas públicas y privadas se distinguen de URLs inexistentes', () => 
   expect(classifyRoute('/marcas/inexistente')).toBe('candidate')
   expect(classifyRoute('/producto/inexistente')).toBe('candidate')
   expect(classifyRoute('/ruta-inexistente')).toBe('missing')
+})
+
+test('El Worker retira las rutas del Libro de reclamaciones y rechaza su antiguo envío', async () => {
+  const workerModulePath = '../worker/seo-router'
+  const worker = (await import(workerModulePath)).default
+  const visited: string[] = []
+  const env = {
+    ASSETS: {
+      async fetch(request: Request | URL) {
+        const url = request instanceof Request ? request.url : request
+        visited.push(new URL(url).pathname)
+        return new Response('<html>Página no encontrada</html>')
+      },
+    },
+  }
+  for (const path of ['/libro-de-reclamaciones', '/admin/reclamaciones', '/api/complaints']) {
+    const response = await worker.fetch(new Request(`https://aroma.example${path}`), env)
+    expect(response.status, path).toBe(404)
+    expect(response.headers.get('X-Robots-Tag'), path).toBe('noindex, nofollow')
+  }
+  const rejected = await worker.fetch(
+    new Request('https://aroma.example/api/complaints', { method: 'POST', body: '{}' }),
+    env,
+  )
+  expect(rejected.status).toBe(405)
+  expect(visited).toEqual(['/404', '/404', '/404'])
 })
 
 test('La selección simple por marca permanece en Tienda y conserva noindex', async () => {

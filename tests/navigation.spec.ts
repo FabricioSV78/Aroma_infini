@@ -8,6 +8,7 @@ async function readFooterSnapshot(page: Page) {
   await expect(footer.locator('.footer-top h2')).toHaveText(
     footerGroups.map((group) => group.title),
   )
+  await expect(footer.locator('a[href="/libro-de-reclamaciones"]')).toHaveCount(0)
   const social = footer.locator('.footer-social')
   await expect(social.locator('.footer-social-placeholder')).toHaveCount(0)
   await expect(social.locator('a')).toHaveCount(0)
@@ -38,7 +39,6 @@ test('El footer conserva soporte, seguimiento e información legal', async ({
     ...footerGroups.flatMap((group) => group.links),
     { label: 'Privacidad', to: '/privacidad' },
     { label: 'Términos y condiciones', to: '/terminos' },
-    { label: 'Libro de reclamaciones', to: '/libro-de-reclamaciones' },
   ]
 
   for (const link of expected) {
@@ -180,7 +180,6 @@ test('El navbar da acceso a las páginas públicas y las anclas existentes', asy
     '/devoluciones',
     '/privacidad',
     '/terminos',
-    '/libro-de-reclamaciones',
   ])
     expect(destinations.has(footerOnly), footerOnly).toBe(false)
   expect(destinations.has('/#resenas')).toBe(false)

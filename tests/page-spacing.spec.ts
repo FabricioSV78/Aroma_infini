@@ -23,7 +23,6 @@ const breadcrumbRoutes = [
   '/devoluciones',
   '/privacidad',
   '/terminos',
-  '/libro-de-reclamaciones',
 ]
 
 for (const width of [390, 1440]) {

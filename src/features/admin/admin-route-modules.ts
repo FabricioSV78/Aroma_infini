@@ -22,7 +22,6 @@ export const adminRouteModules = {
   shipping: () => adminModule(() => import('./AdminShippingPage')),
   home: () => adminModule(() => import('./AdminHomePage')),
   settings: () => adminModule(() => import('./AdminSiteSettings')),
-  complaints: () => adminModule(() => import('./AdminComplaints')),
 } as const
 
 const sidebarModules = {
@@ -37,7 +36,6 @@ const sidebarModules = {
   '/admin/envios': adminRouteModules.shipping,
   '/admin/configuracion': adminRouteModules.settings,
   '/admin/notificaciones': adminRouteModules.notifications,
-  '/admin/reclamaciones': adminRouteModules.complaints,
 } as const
 
 const hinted = new Set<() => Promise<unknown>>()

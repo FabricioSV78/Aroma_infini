@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from './test'
-import { emptyComplaint, type ComplaintReceipt } from '../src/domain/complaints'
 import { importFile, importRecord, openImport, reviewFile } from './product-import-fixtures'
 
 test.use({ authMode: 'admin' })
@@ -23,32 +22,7 @@ const screens = [
   ['home', '/admin/home'],
   ['configuracion', '/admin/configuracion'],
   ['notificaciones', '/admin/notificaciones'],
-  ['reclamaciones', '/admin/reclamaciones'],
 ] as const
-
-function complaint(index: number): ComplaintReceipt {
-  return {
-    id: `50000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-    reference: `LR-2026-${String(index).padStart(6, '0')}`,
-    submittedAt: '2026-11-19T12:00:00.000Z',
-    input: {
-      ...emptyComplaint(),
-      consumer: {
-        name: `Consumidor de prueba ${index}`,
-        documentType: 'DNI', documentNumber: '12345678',
-        email: 'consumidor@example.invalid', phone: '999888777',
-        address: 'Avenida de prueba 123, Lima', minor: false,
-        guardianName: '', guardianDocument: '',
-      },
-      purchase: { kind: 'product', description: 'Perfume de prueba de 50 ml', amountCents: 5000, orderReference: '' },
-      detail: 'El paquete requiere una revisión.',
-      request: 'Solicito la revisión del producto.',
-    },
-    provider: { name: 'Aroma Infini', legalName: 'Proveedor de prueba', taxId: '', address: 'Dirección de prueba' },
-    demonstration: true, status: 'received', response: '', responseChannel: '',
-    responseDeliveredAt: null, deliveryEvidence: '', version: 1, history: [],
-  }
-}
 
 // These substitutions exist only in the runner. They exercise populated UI,
 // not live push delivery or hosted authorization (covered by their SDK suites).
@@ -68,16 +42,6 @@ export const disableAdminPush = async()=>{};
 export const testAdminPush = async()=>{};
 export const disableAdminPushOnSignOut = async()=>{};
 export const getAdminPushDeviceId = ()=>'isolated-mobile-device';
-`,
-  }))
-  await context.route('**/src/services/complaints-service.ts*', route => route.fulfill({
-    contentType: 'application/javascript',
-    body: `
-const items=${JSON.stringify(Array.from({ length: 21 }, (_, i) => complaint(i + 1)))};
-export const complaintsAdminService={
- async list(page,status='',search=''){const filtered=items.filter(i=>(!status||i.status===status)&&(!search||(i.reference+' '+i.input.consumer.name).toLowerCase().includes(search.toLowerCase())));return {items:filtered.slice((page-1)*20,page*20),total:filtered.length};},
- async update(item,changes){return {...item,...changes,version:item.version+1};}
-};
 `,
   }))
 })
@@ -120,8 +84,6 @@ for (const width of widths) {
       await page.goto(path)
       await expect(page.locator('#admin-content h1')).toBeVisible()
       await expect(page.locator('.admin-page')).toBeVisible()
-      if (name === 'reclamaciones')
-        await expect(page.locator('.complaint-table-wrap tbody tr')).toHaveCount(20)
       if (name === 'notificaciones')
         await expect(page.locator('.admin-notification-device-status')).toContainText('Disponible')
       await fitsPage(page)
@@ -156,6 +118,7 @@ for (const width of widths) {
       await expect(open).toBeFocused()
       await open.click()
     }
+    await expect(navigation.getByRole('link', { name: 'Reclamaciones', exact: true })).toHaveCount(0)
     await navigation.getByRole('link', { name: 'Pedidos', exact: true }).click()
     await expect(page).toHaveURL('/admin/pedidos')
     await expect(page.locator('#admin-content')).toBeFocused()
@@ -289,20 +252,9 @@ for (const width of mobileWidths) {
     await fitsPage(page)
   })
 
-  test(`reclamaciones y notificaciones: contenido, páginas y ventanas a ${width}px`, async ({ page }) => {
+  test(`notificaciones: bandeja y ajustes a ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/admin/reclamaciones')
-    await expect(page.locator('.complaint-table-wrap tbody tr')).toHaveCount(20)
-    await page.getByRole('button', { name: 'Ver hoja', exact: true }).first().click()
-    const receipt = page.getByRole('dialog', { name: 'LR-2026-000001', exact: true })
-    await fitsDialog(receipt)
-    await expect(receipt).toContainText('consumidor@example.invalid')
-    const save = receipt.getByRole('button', { name: 'Guardar atención', exact: true })
-    await save.scrollIntoViewIfNeeded()
-    await touchTarget(save)
-    await receipt.getByRole('button', { name: 'Cerrar', exact: true }).click()
-    await page.getByRole('navigation', { name: 'Paginación de solicitudes' }).getByRole('button', { name: 'Siguiente', exact: true }).click()
-    await expect(page.locator('.complaint-table-wrap tbody tr')).toHaveCount(1)
+    await page.goto('/admin/notificaciones')
     await fitsPage(page)
     await page.getByRole('button', { name: 'Notificaciones: 1 sin leer', exact: true }).click()
     const notifications = page.getByRole('dialog', { name: 'Notificaciones', exact: true })

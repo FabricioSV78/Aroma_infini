@@ -49,7 +49,6 @@ const paths = [
   '/devoluciones',
   '/privacidad',
   '/terminos',
-  '/libro-de-reclamaciones',
 ]
 const server = await preview({
   preview: { host: '127.0.0.1', port: 0, strictPort: false },

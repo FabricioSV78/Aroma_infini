@@ -31,7 +31,6 @@ export const isolatedSuites = Object.freeze({
     'playwright.video-preparation.config.ts',
     'playwright.home.config.ts',
     'playwright.reviews.config.ts',
-    'playwright.complaints.config.ts',
     'playwright.cleanup.config.ts',
   ],
 })

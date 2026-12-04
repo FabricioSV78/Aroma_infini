@@ -300,10 +300,6 @@ export function resolveSeoPage(
       'Términos y condiciones | Aroma Infini',
       'Contacta con Aroma Infini para consultas sobre productos, pedidos y el uso del sitio.',
     ],
-    '/libro-de-reclamaciones': [
-      'Libro de reclamaciones | Aroma Infini',
-      'Encuentra el canal de contacto de Aroma Infini para comunicar una incidencia.',
-    ],
   }
   const institutional = institutionalPages[path]
   if (institutional)

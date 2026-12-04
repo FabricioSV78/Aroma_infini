@@ -40,7 +40,6 @@ const storeRoutes = [
   ['devoluciones', '/devoluciones'],
   ['privacidad', '/privacidad'],
   ['terminos', '/terminos'],
-  ['reclamaciones', '/libro-de-reclamaciones'],
 ]
 
 const adminRoutes = [

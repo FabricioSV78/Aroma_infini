@@ -33,7 +33,6 @@ const adminGroups = [
     sections: [
       { to: '/admin/pedidos', label: 'Pedidos', icon: 'orders' },
       { to: '/admin/clientes', label: 'Clientes', icon: 'user' },
-      { to: '/admin/reclamaciones', label: 'Reclamaciones', icon: 'chat' },
     ],
   },
   {

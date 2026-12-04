@@ -62,10 +62,6 @@ test('Las páginas informativas tienen acciones legibles y muestran la tarifa vi
     await expect(action).toHaveAttribute('href', '/contacto')
     expect((await action.boundingBox())?.width).toBeGreaterThanOrEqual(140)
   }
-  await page.goto('/libro-de-reclamaciones')
-  await expect(
-    page.getByRole('button', { name: 'Registrar solicitud', exact: true }),
-  ).toBeEnabled()
   await page.goto('/envios')
   await expect(page.locator('.delivery-rates')).toContainText('S/ 20')
   await expect(page.locator('.delivery-free')).toContainText('S/ 450')

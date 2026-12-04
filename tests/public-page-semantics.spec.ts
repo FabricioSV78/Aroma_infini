@@ -25,7 +25,6 @@ const publicPaths = [
   '/devoluciones',
   '/privacidad',
   '/terminos',
-  '/libro-de-reclamaciones',
 ]
 
 for (const path of publicPaths) {

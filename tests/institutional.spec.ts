@@ -7,7 +7,6 @@ const institutionalRoutes = [
   ['/devoluciones', 'Cambios y devoluciones'],
   ['/privacidad', 'Privacidad'],
   ['/terminos', 'Términos y condiciones'],
-  ['/libro-de-reclamaciones', 'Libro de reclamaciones'],
 ] as const
 
 test('Las rutas institucionales tienen contenido propio y contacto funcional', async ({
@@ -52,15 +51,15 @@ test('Las rutas institucionales tienen contenido propio y contacto funcional', a
   ).toBeGreaterThan(0)
   await expect(page.locator('main a[href="/tienda"]')).toHaveCount(1)
   await expect(page.locator('main a[href="/marcas"]')).toHaveCount(1)
+})
 
-  await page.goto('/libro-de-reclamaciones')
-  await expect(page.locator('form')).toHaveCount(1)
-  await expect(
-    page.getByLabel('Nombres y apellidos', { exact: true }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'Registrar solicitud', exact: true }),
-  ).toBeEnabled()
+test('Las antiguas páginas de reclamaciones muestran la página no encontrada', async ({ page }) => {
+  for (const path of ['/libro-de-reclamaciones', '/admin/reclamaciones']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Página no encontrada',
+    )
+  }
 })
 
 for (const width of [390, 1440]) {

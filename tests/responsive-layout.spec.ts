@@ -23,7 +23,6 @@ const storeRoutes = [
   '/seguir-pedido',
   '/nosotros',
   '/envios',
-  '/libro-de-reclamaciones',
 ]
 
 const adminRoutes = [

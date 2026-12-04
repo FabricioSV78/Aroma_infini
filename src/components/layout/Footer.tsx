@@ -78,7 +78,6 @@ export function Footer() {
           <div>
             <Link to="/privacidad">Privacidad</Link>
             <Link to="/terminos">Términos y condiciones</Link>
-            <Link to="/libro-de-reclamaciones">Libro de reclamaciones</Link>
           </div>
         </div>
       </div>

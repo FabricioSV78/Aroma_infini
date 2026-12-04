@@ -68,7 +68,6 @@ export default defineConfig({
     '**/favorites-supabase.spec.ts',
     '**/interface-cleanup.spec.ts',
     '**/product-reviews-remote.spec.ts',
-    '**/complaints-browser.spec.ts',
     '**/site-settings.spec.ts',
     // Uses the real SDK with an isolated project/permission server on 5191.
     // Keep it in test:push:browser instead of this local-fixture suite.

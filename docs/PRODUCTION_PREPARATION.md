@@ -1,5 +1,7 @@
 # Preparación de producción — Aroma Infini
 
+**4 de diciembre de 2026:** se retiró del código web el módulo interno del Libro de Reclamaciones. Se conservaron su historial de migraciones y los registros existentes. Antes de abrir el comercio electrónico en Perú debe estar disponible un enlace visible y permanente a un Libro de Reclamaciones activo. [Indecopi](https://www.gob.pe/institucion/indecopi/noticias/1286430-comercios-electronicos-tambien-estan-obligados-a-contar-con-libro-de-reclamaciones-activo-y-visible)
+
 **Comprobación actual, 12 de noviembre:** consultar la [auditoría de sincronización y limpieza](SUPABASE_SYNC_CLEANUP_2026_11_12.md). Desarrollo tiene 37 migraciones y producción 25; las doce pendientes de producción están preparadas para revisión, sin ejecutar. Los apartados siguientes conservan evidencia histórica y no describen automáticamente el esquema actual. El plan pendiente no autoriza un despliegue o la apertura comercial.
 
 **Última comprobación alojada, 7 de noviembre:** consultar la [auditoría de seguridad y robustez](SECURITY_ROBUSTNESS_AUDIT_2026_11_07.md), además del [checklist de lanzamiento](LAUNCH_AUDIT_2026_11_06.md). Desarrollo tiene 28 migraciones y producción conserva 25. El [mantenimiento del 8 de noviembre](PROJECT_HEALTH_IMPROVEMENTS_2026_11_08.md) es local y no constituye un despliegue ni una autorización de apertura. Los apartados fechados debajo conservan evidencia histórica; sus cifras y afirmaciones no describen automáticamente el estado actual.

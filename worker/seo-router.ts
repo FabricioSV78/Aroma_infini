@@ -6,7 +6,6 @@ import { createCatalogSeoHandler } from './catalog-seo'
 import { createSitemapHandler } from './sitemap'
 import { createSiteMediaSeoHandler } from './site-media-seo'
 import { filterPublicRouteHints } from './public-route-hints'
-import { createComplaintsHandler } from './complaints-handler'
 import { createAdminPushHandler, dispatchAdminPush, dispatchAdminOrderPush } from './admin-push-handler'
 import { createAdminDeviceHandler } from './admin-device-handler'
 import { expireStockReservations } from './stock-reservations'
@@ -19,7 +18,6 @@ const checkoutRequest = createCheckoutHandler()
 const catalogSeoRequest = createCatalogSeoHandler()
 const sitemapRequest = createSitemapHandler()
 const siteMediaSeo = createSiteMediaSeoHandler()
-const complaintsRequest = createComplaintsHandler()
 const adminPushRequest = createAdminPushHandler()
 const adminDeviceRequest = createAdminDeviceHandler()
 const builtinMediaRequest = createBuiltinMediaHandler()
@@ -120,8 +118,6 @@ export default {
     if (adminDevice) return adminDevice
     const adminPush = await adminPushRequest(request, env)
     if (adminPush) return adminPush
-    const complaint = await complaintsRequest(request, env)
-    if (complaint) return complaint
     const checkout = await checkoutRequest(request, env, (orderId) => {
       ctx.waitUntil(dispatchAdminOrderPush(env, orderId).catch(() => {
         console.warn({ event: 'order_push_dispatch_failed' })

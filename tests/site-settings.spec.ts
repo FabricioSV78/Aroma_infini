@@ -202,6 +202,23 @@ test('El contrato rechaza perfiles inseguros, datos incompletos y contenido malf
   expect(validateSiteSettings(live)['contact.email']).toBeTruthy()
 })
 
+test('Los términos de demostración guardados se actualizan conservando el resto del texto', () => {
+  const data = defaultSiteSettings()
+  const contact = 'Puedes consultar sobre tu pedido mediante el canal de contacto.'
+  const terms = `${data.policies.terms}\n\nTexto configurado por la tienda.`
+  data.policies.terms = terms.replace(
+    contact,
+    'Puedes consultar sobre tu pedido mediante el canal de contacto y presentar una queja o reclamo en el Libro de reclamaciones.',
+  )
+  const legacyTerms = data.policies.terms
+
+  expect(parseSiteSettingsDocument({ version: 3, data })).toEqual({
+    version: 3,
+    data: { ...data, policies: { ...data.policies, terms } },
+  })
+  expect(data.policies.terms).toBe(legacyTerms)
+})
+
 test('Guarda una versión y Contacto, footer y políticas leen los mismos datos confirmados', async ({
   page,
   supabaseNetwork,

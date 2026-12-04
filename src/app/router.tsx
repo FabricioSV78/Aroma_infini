@@ -207,14 +207,6 @@ export function getRouter() {
           },
         },
         {
-          path: 'libro-de-reclamaciones',
-          lazy: async () => {
-            const module =
-              await import('../features/institutional/ComplaintsPage')
-            return { Component: module.ComplaintsPage }
-          },
-        },
-        {
           path: 'cuenta',
           loader: requireAuthLoader('customer'),
           lazy: async () => {
@@ -448,13 +440,6 @@ export function getRouter() {
           lazy: async () => {
             const module = await adminRouteModules.settings()
             return { Component: module.AdminSiteSettings }
-          },
-        },
-        {
-          path: 'reclamaciones',
-          lazy: async () => {
-            const module = await adminRouteModules.complaints()
-            return { Component: module.AdminComplaints }
           },
         },
       ],

@@ -10,6 +10,11 @@ export interface SiteSettingsDocument {
   data: SiteSettings
 }
 
+const orderSupportText =
+  'Puedes consultar sobre tu pedido mediante el canal de contacto.'
+const previousDemoOrderSupportText =
+  'Puedes consultar sobre tu pedido mediante el canal de contacto y presentar una queja o reclamo en el Libro de reclamaciones.'
+
 /** Exact platform hosts prevent deceptive domains and unsafe link protocols. */
 export function socialProfileUrl(
   network: keyof SiteSettings['social'],
@@ -58,8 +63,7 @@ export function defaultSiteSettings(): SiteSettings {
     policies: {
       privacy:
         'Información de demostración, editable por el titular.\n\nDatos que proporcionas\nLa tienda utiliza tus datos de contacto y entrega para gestionar tu cuenta, atender pedidos y responder consultas. El perfil, las direcciones, los favoritos de cuenta y el historial se asocian a tu usuario.\n\nTus preferencias\nEl carrito y los favoritos de invitado se conservan en tu navegador. Los favoritos de cuenta se guardan asociados a tu usuario. Las reseñas que publiques muestran tu nombre abreviado y el contenido que escribas.\n\nAtención y derechos\nPuedes solicitar información, corrección o eliminación de tus datos a través del contacto de la tienda. Los registros que deban conservarse por obligaciones aplicables se revisan separadamente. El titular deberá completar sus datos y aprobar esta política antes de una publicación comercial.',
-      terms:
-        'Condiciones de demostración, editables por el titular.\n\nProductos y precios\nCada ficha muestra las presentaciones, el precio y la disponibilidad. Los descuentos se calculan por presentación y sólo se aplican mientras estén vigentes.\n\nPedido y entrega\nAntes de confirmar puedes revisar tus artículos, el destino, la modalidad, el costo de envío y el total. Las tarifas y los plazos disponibles se consultan en Envíos y entregas.\n\nPagos\nDurante las pruebas no se realizan cobros. La habilitación comercial depende de la integración y verificación de Mercado Pago.\n\nAtención\nPuedes consultar sobre tu pedido mediante el canal de contacto y presentar una queja o reclamo en el Libro de reclamaciones. El titular deberá aprobar estas condiciones antes de habilitar compras reales.',
+      terms: `Condiciones de demostración, editables por el titular.\n\nProductos y precios\nCada ficha muestra las presentaciones, el precio y la disponibilidad. Los descuentos se calculan por presentación y sólo se aplican mientras estén vigentes.\n\nPedido y entrega\nAntes de confirmar puedes revisar tus artículos, el destino, la modalidad, el costo de envío y el total. Las tarifas y los plazos disponibles se consultan en Envíos y entregas.\n\nPagos\nDurante las pruebas no se realizan cobros. La habilitación comercial depende de la integración y verificación de Mercado Pago.\n\nAtención\n${orderSupportText} El titular deberá aprobar estas condiciones antes de habilitar compras reales.`,
       returns:
         'Política de demostración, editable por el titular.\n\nSolicitar atención\nComunícate con la tienda e indica tu pedido, el producto y el motivo de la consulta. Conserva el producto y su presentación para facilitar la revisión.\n\nRevisión del caso\nEl equipo revisará la información y comunicará las opciones aplicables. Esta información de prueba no limita derechos del consumidor ni fija condiciones comerciales definitivas. El titular debe completar los supuestos, plazos y procedimiento antes del lanzamiento.',
     },
@@ -108,6 +112,7 @@ export function parseSiteSettingsDocument(
   keys(contact, ['whatsapp', 'email', 'hours'])
   keys(social, ['instagram', 'facebook', 'tiktok'])
   keys(policies, ['privacy', 'terms', 'returns'])
+  const terms = text(policies.terms, 12000)
   const data: SiteSettings = {
     demonstration: source.demonstration,
     business: {
@@ -128,7 +133,9 @@ export function parseSiteSettingsDocument(
     },
     policies: {
       privacy: text(policies.privacy, 12000),
-      terms: text(policies.terms, 12000),
+      terms: source.demonstration
+        ? terms.replace(previousDemoOrderSupportText, orderSupportText)
+        : terms,
       returns: text(policies.returns, 12000),
     },
   }
