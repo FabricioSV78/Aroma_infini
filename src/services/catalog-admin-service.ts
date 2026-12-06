@@ -34,7 +34,8 @@ import type { ProductImportIdentity, ProductImportConflict, ProductImportConflic
 import type { HomeContent, HomeMedia } from '../types/home'
 import type { AdminProductListQuery } from '../domain/admin-list-query'
 import type { AdminProductList, AdminDashboardData } from '../types/admin-lists'
-import { PHOTO_MATCH_BATCH, type PhotoDestination, type PhotoGalleryChange } from '../domain/bulk-product-photos'
+import { PHOTO_MATCH_BATCH, type PhotoDestination, type ProductPhotoChanges } from '../domain/bulk-product-photos'
+import { isProductType } from '../domain/product-type'
 import { validateHomeContent } from '../content/home-editor'
 import { uploadProductMedia } from './media-upload'
 import {
@@ -88,7 +89,7 @@ async function readRpc<N extends RpcName>(name: N, args?: RpcArgs<N>) {
   const verified = { ...current, epoch: startedEpoch }
   await stillActor(verified)
   if (response.status === 401 || response.status === 403 || response.error?.code === '42501') clearRemoteCatalog()
-  checkError(response.error, response.status)
+  checkError(response.error, response.status, name)
   return { data: response.data, current: verified }
 }
 
@@ -171,6 +172,7 @@ export async function readAdminPhotoMatches(keys: string[]): Promise<PhotoDestin
       throw new UserFacingError('response', 'No pudimos comprobar las coincidencias.')
     return matches.map((value) => {
       const item = object(value)
+      if (!isProductType(item.productType)) throw photoImportSchemaError()
       if (typeof item.productId !== 'string' || !uuidPattern.test(item.productId) ||
           typeof item.productName !== 'string' || typeof item.brandName !== 'string' ||
           typeof item.variantLabel !== 'string' || (item.sku !== null && typeof item.sku !== 'string') ||
@@ -179,6 +181,7 @@ export async function readAdminPhotoMatches(keys: string[]): Promise<PhotoDestin
       return {
         productId: item.productId,
         productName: item.productName,
+        productType: item.productType,
         brandName: item.brandName,
         variantId: item.variantId,
         variantLabel: item.variantLabel,
@@ -195,11 +198,11 @@ export async function createAdminPhotoWriter() {
   const current = await actor()
   return {
     mediaActor: { ...current, assertCurrent: () => stillActor(current) },
-    async save(destination: PhotoDestination, galleries: PhotoGalleryChange[]) {
+    async save(destination: PhotoDestination, changes: ProductPhotoChanges) {
       await command('admin_save_photo_galleries', {
         p_product_id: destination.productId,
         p_expected_version: revision(destination.version),
-        p_galleries: json(galleries),
+        p_galleries: json(changes),
       }, current)
     },
   }
@@ -452,8 +455,18 @@ async function stillActor(expected: Actor) {
     sessionError()
 }
 
-function checkError(error: { code?: string } | null, status: number): void {
+function photoImportSchemaError() {
+  return new UserFacingError(
+    'response',
+    'La carga por lotes aún no está habilitada en este entorno. Solicita la actualización de Supabase o sube las fotos desde la ficha del producto.',
+  )
+}
+
+function checkError(error: { code?: string } | null, status: number, name: RpcName): void {
   if (!error) return
+  if (error.code === 'PGRST202' &&
+      (name === 'admin_match_photo_names' || name === 'admin_save_photo_galleries'))
+    throw photoImportSchemaError()
   if (error.code === 'PT410')
     throw new UserFacingError(
       'media-retired',
@@ -513,7 +526,7 @@ async function rpc<N extends RpcName>(
     loadedOwner = null
     protectedReads.invalidate()
   }
-  checkError(response.error, response.status)
+  checkError(response.error, response.status, name)
   return response.data
 }
 

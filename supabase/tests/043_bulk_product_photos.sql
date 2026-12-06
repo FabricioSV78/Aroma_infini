@@ -19,7 +19,8 @@ begin
   return aroma_photos_test.ok(actual = expected, label || ' (SQLSTATE ' || coalesce(actual, 'success') || ')');
 end $$;
 create function aroma_photos_test.source(n integer) returns text language sql immutable as $$
-  select '/media/public/dynamic/aa430000-0000-4000-8000-00000000000' || n::text || '/' || repeat('a', 64) || '/800.webp';
+  select '/media/public/dynamic/aa430000-0000-4000-8000-00000000000' || n::text || '/' || repeat('a', 64)
+    || case when n <= 3 then '/800.webp' else '/960.webp' end;
 $$;
 create function aroma_photos_test.plan(variant uuid, photos integer[]) returns jsonb language sql as $$
   select jsonb_build_object('variantId', variant, 'images',
@@ -31,9 +32,10 @@ insert into private.admin_memberships(user_id,active) values('aa431000-0000-4000
 insert into app.brands(id,name,slug) values('aa432000-0000-4000-8000-000000000001','SQL photo brand','sql-photo-brand');
 insert into app.media_assets(id,storage_kind,object_key,mime_type,width,height,status,verified_at,operation_id,purpose,byte_size,sha256)
  select ('aa430000-0000-4000-8000-00000000000' || n)::uuid, 'r2',
-   substr(aroma_photos_test.source(n), 8), 'image/webp', 800, 1000, 'ready', now(),
-   gen_random_uuid(), 'product-gallery', 2000, repeat('a',64)
- from generate_series(1,3) n;
+   substr(aroma_photos_test.source(n), 8), 'image/webp', case when n <= 3 then 800 else 960 end,
+   case when n <= 3 then 1000 else 1200 end, 'ready', now(), gen_random_uuid(),
+   case when n <= 3 then 'product-gallery' else 'product-olfactory' end, 2000, repeat('a',64)
+ from generate_series(1,5) n;
 insert into app.media_renditions(asset_id,width,height,mime_type,byte_size,sha256,object_key)
  select id,width,height,mime_type,byte_size,sha256,object_key from app.media_assets
  where id::text like 'aa430000-0000-4000-8000-00000000000%';
@@ -60,6 +62,7 @@ select set_config('request.jwt.claims', '{"sub":"aa431000-0000-4000-8000-0000000
 set local role authenticated;
 select aroma_photos_test.ok(api.admin_match_photo_names(array['sql-photo-50','brisa_sql','otra-brisa-sql','missing']) #>> '{0,0,variantId}'
  = 'aa434000-0000-4000-8000-000000000001'
+ and api.admin_match_photo_names(array['sql-photo-50']) #>> '{0,0,productType}' = 'perfume'
  and jsonb_array_length(api.admin_match_photo_names(array['brisa_sql'])->0)=2
  and api.admin_match_photo_names(array['otra-brisa-sql','missing']) #>> '{0,0,productId}'
  = 'aa433000-0000-4000-8000-000000000002'
@@ -112,4 +115,30 @@ select aroma_photos_test.ok((select not p.active and i.position=0 from app.produ
  'Importing photos does not publish the draft');
 select aroma_photos_test.ok((select retire_after > now() + interval '23 hours'
  from app.media_assets where id='aa430000-0000-4000-8000-000000000002'), 'Unreferenced variant image gets the recovery window');
+
+set local role authenticated;
+select aroma_photos_test.ok(api.admin_save_photo_galleries('aa433000-0000-4000-8000-000000000001',3,
+  jsonb_build_object('galleries', jsonb_build_array(aroma_photos_test.plan('aa434000-0000-4000-8000-000000000001',array[3,1])),
+    'olfactoryImage', aroma_photos_test.source(4)))=4, 'Gallery and fifth perfume photo commit at the same version');
+select aroma_photos_test.ok(api.admin_save_photo_galleries('aa433000-0000-4000-8000-000000000001',3,
+  jsonb_build_object('galleries', jsonb_build_array(aroma_photos_test.plan('aa434000-0000-4000-8000-000000000001',array[3,1])),
+    'olfactoryImage', aroma_photos_test.source(4)))=4, 'Retrying all photos after a lost response is a no-op');
+select aroma_photos_test.error($statement$
+ select api.admin_save_photo_galleries('aa433000-0000-4000-8000-000000000001',3,
+   jsonb_build_object('galleries','[]'::jsonb,'olfactoryImage',aroma_photos_test.source(5)))
+$statement$,'PT409','A stale batch cannot replace the shared olfactory photo');
+select aroma_photos_test.error($statement$
+ select api.admin_save_photo_galleries('aa433000-0000-4000-8000-000000000002',2,
+   jsonb_build_object('galleries','[]'::jsonb,'olfactoryImage',aroma_photos_test.source(4)))
+$statement$,'22023','An accessory cannot receive an olfactory photo');
+select aroma_photos_test.error($statement$
+ select api.admin_save_photo_galleries('aa433000-0000-4000-8000-000000000001',4,
+   jsonb_build_object('galleries',jsonb_build_array(aroma_photos_test.plan(null,array[3])), 'olfactoryImage',aroma_photos_test.source(3)))
+$statement$,'22023','An undersized olfactory photo prevents any gallery update');
+reset role;
+set local role anon;
+select aroma_photos_test.ok(api.catalog_product_context('brisa-sql') #>> '{record,detail,olfactoryImage}'
+ = aroma_photos_test.source(4) and api.catalog_product_context('brisa-sql') #>> '{record,product,image}'
+ = aroma_photos_test.source(1), 'The published product shows the fifth photo separately without replacing its cover');
+reset role;
 rollback;

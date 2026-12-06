@@ -4,7 +4,7 @@ import {
   MAX_GALLERY_PHOTOS,
   photoDestinationKey,
   type PhotoDestination,
-  type PhotoGalleryChange,
+  type ProductPhotoChanges,
 } from '../../domain/bulk-product-photos'
 import { adminService } from '../../services/admin-service'
 import {
@@ -18,30 +18,41 @@ import {
 import { createAdminPhotoWriter } from '../../services/catalog-admin-service'
 import { isRemoteCatalog } from '../../services/catalog-source'
 import { uploadManagedImage } from '../../services/media-upload'
-import { prepareProductPhoto } from '../../services/product-photo-upload'
+import { prepareProductPhoto, type ProductPhotoRole } from '../../services/product-photo-upload'
 import { invalidateSupabaseStorefront } from '../../services/storefront-repository'
 import { AdminPhotoDestinationPicker } from './AdminPhotoDestinationPicker'
 import { useAdminNotice } from './AdminNoticeProvider'
 import './admin-bulk-product-photos.css'
 
-interface GalleryPlan {
+interface PhotoGroup {
   destination: PhotoDestination
   rows: BulkPhotoRow[]
+  role: ProductPhotoRole
 }
 interface ProductPlan {
-  galleries: GalleryPlan[]
+  groups: PhotoGroup[]
 }
 const pageSize = 12
 const accepted = '.jpg,.jpeg,.png,.webp,.avif'
 
+function photoRole(order: number, destination: PhotoDestination): ProductPhotoRole {
+  return order === 5 && destination.productType === 'perfume' ? 'olfactory' : 'gallery'
+}
+
+function photoGroupKey(destination: PhotoDestination, role: ProductPhotoRole) {
+  return role === 'olfactory'
+    ? `${destination.productId}:olfactory`
+    : photoDestinationKey(destination)
+}
+
 function planPhotos(rows: BulkPhotoRow[], saved: Set<number>) {
-  const galleries = new Map<string, GalleryPlan>()
+  const groups = new Map<string, PhotoGroup>()
   const issues = new Map<number, string>()
-  const positions = new Map<number, number>()
+  const positions = new Map<number, number | 'olfactory'>()
   const imported = new Set(
     rows.flatMap((row) =>
       saved.has(row.id) && row.destination
-        ? [photoDestinationKey(row.destination)]
+        ? [photoGroupKey(row.destination, photoRole(row.order, row.destination))]
         : [],
     ),
   )
@@ -58,24 +69,26 @@ function planPhotos(rows: BulkPhotoRow[], saved: Set<number>) {
         )
       continue
     }
-    const key = photoDestinationKey(row.destination)
+    const role = photoRole(row.order, row.destination)
+    const key = photoGroupKey(row.destination, role)
     if (imported.has(key)) {
       issues.set(
         row.id,
-        'Esta galería ya se guardó. Usa un nuevo lote para reemplazarla.',
+        'Este destino ya se guardó. Usa un nuevo lote para reemplazarlo.',
       )
       continue
     }
-    const existing = galleries.get(key)
+    const existing = groups.get(key)
     if (existing) existing.rows.push(row)
-    else galleries.set(key, { destination: row.destination, rows: [row] })
+    else groups.set(key, { destination: row.destination, rows: [row], role })
   }
   const products = new Map<string, ProductPlan>()
-  for (const gallery of galleries.values()) {
+  for (const group of groups.values()) {
+    const { destination, rows: photos, role } = group
     const orders = new Set<number>()
     const hashes = new Set<string>()
-    gallery.rows.sort((a, b) => a.order - b.order || a.id - b.id)
-    for (const row of gallery.rows) {
+    photos.sort((a, b) => a.order - b.order || a.id - b.id)
+    for (const row of photos) {
       if (row.invalid) continue
       if (row.order < 1 || !Number.isInteger(row.order))
         issues.set(row.id, 'Indica un orden válido.')
@@ -86,21 +99,26 @@ function planPhotos(rows: BulkPhotoRow[], saved: Set<number>) {
       orders.add(row.order)
       hashes.add(row.digest!)
     }
-    if (gallery.rows.length > MAX_GALLERY_PHOTOS)
-      for (const row of gallery.rows)
-        if (!issues.has(row.id))
-          issues.set(row.id, 'Máximo cuatro fotos por galería.')
-    if (gallery.rows.some((row) => issues.has(row.id))) {
-      for (const row of gallery.rows)
+    if (role === 'olfactory' && photos.length > 1) {
+      for (const row of photos)
+        issues.set(row.id, 'Elige una sola imagen olfativa por perfume.')
+    } else if (photos.length > MAX_GALLERY_PHOTOS) {
+      for (const row of photos)
+        if (!issues.has(row.id)) issues.set(row.id, 'Máximo cuatro fotos por galería.')
+    }
+    if (photos.some((row) => issues.has(row.id))) {
+      for (const row of photos)
         if (!issues.has(row.id))
           issues.set(row.id, 'Revisa las otras fotos de esta galería.')
       continue
     }
-    gallery.rows.forEach((row, index) => positions.set(row.id, index + 1))
-    const id = gallery.destination.productId
+    photos.forEach((row, index) =>
+      positions.set(row.id, role === 'olfactory' ? 'olfactory' : index + 1),
+    )
+    const id = destination.productId
     const product = products.get(id)
-    if (product) product.galleries.push(gallery)
-    else products.set(id, { galleries: [gallery] })
+    if (product) product.groups.push(group)
+    else products.set(id, { groups: [group] })
   }
   return { products, issues, positions }
 }
@@ -219,7 +237,7 @@ export function AdminBulkProductPhotos({
     try {
       const confirmed = await notice.confirm({
         title: '¿Importar las fotografías revisadas?',
-        description: `Se guardarán hasta ${ready} fotos. Cada galería incluida se reemplazará en el orden mostrado. Las filas excluidas o por corregir no se importarán.`,
+        description: `Se guardarán hasta ${ready} fotos. Se reemplazarán las galerías e imágenes olfativas seleccionadas. Las filas excluidas o por corregir no se importarán.`,
         confirmLabel: 'Importar fotografías',
       })
       if (!confirmed) return
@@ -242,35 +260,36 @@ export function AdminBulkProductPhotos({
       const writer = isRemoteCatalog ? await createAdminPhotoWriter() : null
       // At most one decode and one transfer at a time. Each product gets one
       // atomic association write after all of its selected photos are ready.
-      for (const { galleries } of plan.products.values()) {
+      for (const { groups } of plan.products.values()) {
         if (stop.current || operation.signal.aborted) break
-        const targets = galleries.filter((gallery) =>
-          gallery.rows.every((row) => !succeeded.has(row.id)),
+        const targets = groups.filter((group) =>
+          group.rows.every((row) => !succeeded.has(row.id)),
         )
         const first = targets[0]?.destination
         if (!first) continue
-        const productRows = targets.flatMap((gallery) => gallery.rows)
-        const changes: PhotoGalleryChange[] = []
+        const productRows = targets.flatMap((group) => group.rows)
+        const changes: ProductPhotoChanges = { galleries: [] }
         let fileError = false
-        for (const { destination, rows: photos } of targets) {
+        for (const { destination, rows: photos, role } of targets) {
           const images: string[] = []
           for (const row of photos) {
             operation.signal.throwIfAborted()
             failed.delete(row.id)
             try {
-              let source = uploaded.current.get(row.digest!)
+              const uploadKey = `${role}:${row.digest}`
+              let source = uploaded.current.get(uploadKey)
               if (!source) {
-                source = await prepareProductPhoto(row.file, 'gallery')
+                source = await prepareProductPhoto(row.file, role)
                 operation.signal.throwIfAborted()
                 if (writer) {
                   source = (
                     await uploadManagedImage(
                       source,
-                      'product-gallery',
+                      role === 'olfactory' ? 'product-olfactory' : 'product-gallery',
                       writer.mediaActor,
                     )
                   ).src
-                  uploaded.current.set(row.digest!, source)
+                  uploaded.current.set(uploadKey, source)
                 }
               }
               images.push(source)
@@ -296,7 +315,8 @@ export function AdminBulkProductPhotos({
             if (!stop.current && !operation.signal.aborted)
               setStatus(`Procesando · ${row.file.name}`)
           }
-          changes.push({ variantId: destination.variantId, images })
+          if (role === 'olfactory') changes.olfactoryImage = images[0]
+          else changes.galleries.push({ variantId: destination.variantId, images })
           if (fileError && stop.current) break
         }
         try {
@@ -408,8 +428,8 @@ export function AdminBulkProductPhotos({
         Nombra tus fotos como <strong>SKU_1.webp</strong> o{' '}
         <strong>Nombre del producto_1.webp</strong>. Hasta{' '}
         {isRemoteCatalog ? MAX_BULK_PHOTOS : 40} archivos y cuatro fotos por
-        galería. Si el producto no tiene fotos generales, se usarán las de su
-        primera presentación importada.
+        galería. En perfumes, <strong>_5.webp</strong> identifica la imagen
+        olfativa del producto (mínimo 960 × 1200 px).
       </p>
       {status && (
         <p role="status" className="admin-product-import__progress">
@@ -478,7 +498,9 @@ export function AdminBulkProductPhotos({
                       </strong>
                       <small>
                         {row.destination
-                          ? destinationLabel(row.destination)
+                          ? position === 'olfactory'
+                            ? row.destination.productName
+                            : destinationLabel(row.destination)
                           : 'Destino pendiente'}
                       </small>
                       <small
@@ -493,9 +515,11 @@ export function AdminBulkProductPhotos({
                           : row.excluded
                             ? 'Omitida'
                             : (problem ??
-                              (position === 1
-                                ? 'Principal'
-                                : `Foto ${position}`))}
+                              (position === 'olfactory'
+                                ? 'Imagen olfativa'
+                                : position === 1
+                                  ? 'Principal'
+                                  : `Foto ${position}`))}
                       </small>
                     </div>
                     {!complete && (
@@ -603,7 +627,7 @@ export function AdminBulkProductPhotos({
 
 async function saveLocal(
   target: PhotoDestination,
-  changes: PhotoGalleryChange[],
+  changes: ProductPhotoChanges,
 ) {
   const record = adminService
     .getSnapshot()
@@ -618,8 +642,8 @@ async function saveLocal(
     variantGalleries: { ...record.detail.variantGalleries },
   }
   let seedGeneral =
-    !detail.gallery.length && !changes.some((change) => change.variantId === null)
-  for (const change of changes) {
+    !detail.gallery.length && !changes.galleries.some((change) => change.variantId === null)
+  for (const change of changes.galleries) {
     const gallery = change.images.map((image, index) => ({
       image,
       alt: `${record.product.name} · ${index + 1}`,
@@ -642,6 +666,7 @@ async function saveLocal(
       seedGeneral = false
     }
   }
+  if (changes.olfactoryImage) detail.olfactoryImage = changes.olfactoryImage
   const result = adminService.saveProduct({
     ...record,
     product: { ...record.product, image: detail.gallery[0]?.image ?? '' },

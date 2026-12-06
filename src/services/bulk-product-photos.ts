@@ -16,7 +16,7 @@ import { UserFacingError } from '../domain/user-facing-error'
 import { adminService } from './admin-service'
 import { readAdminPhotoMatches } from './catalog-admin-service'
 import { isRemoteCatalog } from './catalog-source'
-import { variantLabel } from '../domain/product-type'
+import { getProductType, variantLabel } from '../domain/product-type'
 
 export interface BulkPhotoRow {
   id: number
@@ -45,6 +45,7 @@ export function photoDestinations(
   const base = {
     productId: record.product.id,
     productName: record.product.name,
+    productType: getProductType(record.product),
     version: record.version,
     brandName,
   }
