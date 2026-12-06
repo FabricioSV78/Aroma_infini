@@ -12,7 +12,16 @@
 }
 
 .admin-bulk-photo-list {
+  max-block-size: min(46dvh, 26rem);
+  padding-inline: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
   border-block-start: 1px solid var(--admin-border);
+}
+
+.admin-bulk-photo-list:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
 }
 
 .admin-bulk-photo-list > li {
@@ -31,11 +40,56 @@
 
 .admin-bulk-photo-row-actions,
 .admin-bulk-photo-summary,
+.admin-bulk-photo-actions,
+.admin-bulk-photo-review-tools,
 .admin-bulk-photo-progress {
   display: flex;
   align-items: center;
   gap: 8px 12px;
   flex-wrap: wrap;
+}
+
+.admin-bulk-photo-summary,
+.admin-bulk-photo-review-tools {
+  justify-content: space-between;
+}
+
+.admin-bulk-photo-summary {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--admin-border);
+}
+
+.admin-bulk-photo-summary p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.admin-bulk-photo-summary span,
+.admin-bulk-photo-review-tools p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 0.8125rem;
+}
+
+.admin-bulk-photo-review-tools {
+  margin-block: 8px 12px;
+}
+
+.admin-bulk-photo-review-tools .admin-check,
+.admin-bulk-photo-actions .button,
+.admin-bulk-photo-row-actions .button {
+  min-block-size: 44px;
+}
+
+.admin-bulk-photo-list .admin-bulk-photo-issue {
+  margin-block-start: 3px;
+  color: var(--admin-danger);
+  font-weight: 600;
+}
+
+.admin-bulk-photo-review .admin-pagination {
+  margin-block-start: 8px;
 }
 
 .admin-bulk-photo-row-actions label,
@@ -73,5 +127,22 @@
 @media (max-width: 767px) {
   .admin-bulk-photo-list > li {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-bulk-product-photos > .admin-product-import__controls,
+  .admin-bulk-photo-actions {
+    display: flex;
+    inline-size: 100%;
+  }
+
+  .admin-bulk-product-photos > .admin-product-import__controls > .button,
+  .admin-bulk-photo-actions > .button {
+    flex: 1 1 8rem;
+    inline-size: auto;
+    min-inline-size: 0;
+    padding-inline: 10px;
+    white-space: normal;
   }
 }

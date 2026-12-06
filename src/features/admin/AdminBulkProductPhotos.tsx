@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Dialog } from '../../components/ui/Dialog'
 import {
   MAX_BULK_PHOTOS,
   MAX_GALLERY_PHOTOS,
@@ -21,6 +22,7 @@ import { uploadManagedImage } from '../../services/media-upload'
 import { prepareProductPhoto, type ProductPhotoRole } from '../../services/product-photo-upload'
 import { invalidateSupabaseStorefront } from '../../services/storefront-repository'
 import { AdminPhotoDestinationPicker } from './AdminPhotoDestinationPicker'
+import { AdminPagination } from './AdminPagination'
 import { useAdminNotice } from './AdminNoticeProvider'
 import './admin-bulk-product-photos.css'
 
@@ -140,6 +142,7 @@ export function AdminBulkProductPhotos({
 }) {
   const notice = useAdminNotice()
   const [rows, setRows] = useState<BulkPhotoRow[]>([])
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [rowPage, setRowPage] = useState(1)
   const [issuesOnly, setIssuesOnly] = useState(false)
   const [assignment, setAssignment] = useState<BulkPhotoRow | null>(null)
@@ -158,19 +161,29 @@ export function AdminBulkProductPhotos({
   const stop = useRef(false)
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
+  const reviewTrigger = useRef<HTMLButtonElement>(null)
   const assignmentTrigger = useRef<HTMLButtonElement>(null)
   const hasFilePicker =
     typeof HTMLInputElement !== 'undefined' &&
     'webkitdirectory' in HTMLInputElement.prototype
   useEffect(() => () => lifecycle.current?.abort(), [])
   const plan = useMemo(() => planPhotos(rows, saved), [rows, saved])
-  const visible = issuesOnly
+  const visible = reviewOpen && issuesOnly
     ? rows.filter((row) => plan.issues.has(row.id) || failures.has(row.id))
     : rows
   const pages = Math.max(1, Math.ceil(visible.length / pageSize))
   const page = Math.min(rowPage, pages)
   const excluded = rows.filter((row) => row.excluded).length
   const ready = plan.positions.size
+  const counts = [
+    ready && `${ready} por importar`,
+    saved.size && `${saved.size} guardadas`,
+    plan.issues.size && `${plan.issues.size} por corregir`,
+    failures.size && `${failures.size} con error`,
+    excluded && `${excluded} omitidas`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   function begin() {
     const operation = new AbortController()
@@ -206,7 +219,7 @@ export function AdminBulkProductPhotos({
       setFailures(new Map())
       setProgress(null)
       uploaded.current.clear()
-      setStatus('Revisa las coincidencias antes de importar.')
+      setStatus('')
     } catch (cause) {
       if (!operation.signal.aborted) {
         setStatus('')
@@ -364,7 +377,7 @@ export function AdminBulkProductPhotos({
         setStatus(
           stop.current
             ? 'Importación detenida. Puedes continuar con las fotos pendientes.'
-            : 'Revisión de la importación disponible.',
+            : '',
         )
         if (committed) onImported()
       }
@@ -424,13 +437,13 @@ export function AdminBulkProductPhotos({
           onChange={(event) => void selectFiles(event.currentTarget)}
         />
       </div>
-      <p className="admin-product-import__hint">
-        Nombra tus fotos como <strong>SKU_1.webp</strong> o{' '}
-        <strong>Nombre del producto_1.webp</strong>. Hasta{' '}
-        {isRemoteCatalog ? MAX_BULK_PHOTOS : 40} archivos y cuatro fotos por
-        galería. En perfumes, <strong>_5.webp</strong> identifica la imagen
-        olfativa del producto (mínimo 960 × 1200 px).
-      </p>
+      {!rows.length && (
+        <p className="admin-product-import__hint">
+          Usa el SKU o el nombre seguido del orden, como <strong>1003_1.png</strong>.
+          En perfumes, <strong>_5</strong> identifica la imagen olfativa (mínimo
+          960 × 1200 px). Hasta {isRemoteCatalog ? MAX_BULK_PHOTOS : 40} archivos.
+        </p>
+      )}
       {status && (
         <p role="status" className="admin-product-import__progress">
           {status}
@@ -462,12 +475,48 @@ export function AdminBulkProductPhotos({
         </div>
       )}
       {rows.length > 0 && (
-        <>
-          <div className="admin-bulk-photo-summary">
-            <p>
-              {ready} por importar · {saved.size} guardadas · {plan.issues.size}{' '}
-              por corregir · {failures.size} con error · {excluded} omitidas
-            </p>
+        <div className="admin-bulk-photo-summary">
+          <p role="status">
+            <strong>
+              {rows.length} {rows.length === 1 ? 'archivo' : 'archivos'}
+            </strong>
+            <span>{counts}</span>
+          </p>
+          <div className="admin-bulk-photo-actions">
+            <button
+              ref={reviewTrigger}
+              type="button"
+              className="button button--secondary"
+              aria-haspopup="dialog"
+              disabled={busy}
+              onClick={() => setReviewOpen(true)}
+            >
+              Revisar archivos
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy || !ready}
+              onClick={() => void importPhotos()}
+            >
+              {failures.size
+                ? 'Reintentar fotos pendientes'
+                : 'Importar fotografías'}
+            </button>
+          </div>
+        </div>
+      )}
+      {reviewOpen && (
+        <Dialog
+          open
+          id="bulk-photo-review"
+          title="Revisar archivos"
+          className="admin-product-import__dialog admin-bulk-photo-review"
+          returnFocusRef={reviewTrigger}
+          onClose={() => setReviewOpen(false)}
+        >
+          <div className="admin-bulk-photo-review-tools">
+            <p>{counts}</p>
             <label className="admin-check">
               <input
                 type="checkbox"
@@ -481,8 +530,10 @@ export function AdminBulkProductPhotos({
             </label>
           </div>
           <ul
+            key={`${issuesOnly}:${page}`}
             className="admin-bulk-photo-list"
             aria-label="Vista previa de coincidencias"
+            tabIndex={visible.length ? 0 : undefined}
           >
             {visible
               .slice((page - 1) * pageSize, page * pageSize)
@@ -506,7 +557,7 @@ export function AdminBulkProductPhotos({
                       <small
                         className={
                           problem && !complete && !row.excluded
-                            ? 'admin-product-import__error'
+                            ? 'admin-bulk-photo-issue'
                             : undefined
                         }
                       >
@@ -572,44 +623,21 @@ export function AdminBulkProductPhotos({
                 )
               })}
           </ul>
-          {visible.length === 0 && <p role="status">No hay incidencias.</p>}
-          {pages > 1 && (
-            <div
-              className="admin-product-import__controls"
-              aria-label="Páginas de fotografías"
-            >
-              <button
-                type="button"
-                className="button button--secondary"
-                disabled={page === 1}
-                onClick={() => setRowPage(page - 1)}
-              >
-                Anterior
-              </button>
-              <span>
-                {page} de {pages}
-              </span>
-              <button
-                type="button"
-                className="button button--secondary"
-                disabled={page === pages}
-                onClick={() => setRowPage(page + 1)}
-              >
-                Siguiente
-              </button>
-            </div>
+          {visible.length === 0 && (
+            <p role="status" className="admin-product-import__empty">
+              No hay incidencias.
+            </p>
           )}
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={busy || !ready}
-            onClick={() => void importPhotos()}
-          >
-            {failures.size
-              ? 'Reintentar fotos pendientes'
-              : 'Importar fotografías'}
-          </button>
-        </>
+          <AdminPagination
+            label="fotografías"
+            page={page}
+            totalPages={pages}
+            totalItems={visible.length}
+            from={(page - 1) * pageSize + 1}
+            to={Math.min(page * pageSize, visible.length)}
+            onPageChange={setRowPage}
+          />
+        </Dialog>
       )}
       {assignment && (
         <AdminPhotoDestinationPicker

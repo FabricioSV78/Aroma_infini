@@ -50,14 +50,21 @@ test('Carga por carpeta y archivos revisa destinos, orden y duplicados y conserv
   await mkdir(folderPath, { recursive: true })
   await writeFile(join(folderPath, `${record.product.name}_1.webp`), general)
   await folder.setInputFiles(folderPath)
+  const reviewButton = feature.getByRole('button', { name: 'Revisar archivos' })
+  const review = page.getByRole('dialog', { name: 'Revisar archivos' })
   const row = (filename: string) =>
-    feature
+    review
       .getByRole('list', { name: 'Vista previa de coincidencias' })
       .getByRole('listitem')
       .filter({ hasText: filename })
+  await expect(feature.getByText('1 por importar', { exact: true })).toBeVisible()
+  await expect(feature.locator('.admin-bulk-photo-list')).toHaveCount(0)
+  await reviewButton.press('Enter')
   await expect(row(`${record.product.name}_1.webp`)).toContainText(
     'Galería general',
   )
+  await page.keyboard.press('Escape')
+  await expect(reviewButton).toBeFocused()
   const names = [
     `${first.sku}_2.webp`,
     `${first.sku}_1.webp`,
@@ -75,9 +82,13 @@ test('Carga por carpeta y archivos revisa destinos, orden y duplicados y conserv
     payload('sin-coincidencia.webp', general),
     payload('roto.webp', Buffer.from('no es una foto')),
   ])
+  await expect(feature.getByText(/por corregir/)).toBeVisible()
+  await reviewButton.click()
+  await review.getByLabel('Ver solo incidencias').check()
   await expect(row(names[2])).toContainText('Archivo duplicado')
   await expect(row('roto.webp')).toContainText('Imagen dañada')
   await expect(row('sin-coincidencia.webp')).toContainText('Sin coincidencia')
+  await review.getByLabel('Ver solo incidencias').uncheck()
   await row(names[2])
     .getByRole('button', { name: `Omitir ${names[2]}` })
     .click()
@@ -96,12 +107,15 @@ test('Carga por carpeta y archivos revisa destinos, orden y duplicados y conserv
   await expect(row('sin-coincidencia.webp')).toContainText('Galería general')
   for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
-      ),
-    ).toBe(true)
+    await expect.poll(() => review.evaluate((element) => {
+      const { left, right, bottom } = element.getBoundingClientRect()
+      return left >= 0 && right <= innerWidth && bottom <= innerHeight &&
+        element.scrollWidth <= element.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth + 1
+    })).toBe(true)
   }
+  await review.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(reviewButton).toBeFocused()
   const importButton = feature.getByRole('button', {
     name: 'Importar fotografías',
     exact: true,
